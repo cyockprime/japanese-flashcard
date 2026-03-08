@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="日本語カード">
+<title>日本語フラッシュカード</title>
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;500;700&family=Noto+Sans+JP:wght@300;400;500&family=Kaisei+Decol:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:#1a1a2e;--paper:#faf7f2;--paper2:#f0ebe2;
+    --red:#c0392b;--gold:#b8860b;--gold-light:#d4a017;
+    --muted:#8b7d6b;--line:#d4c9b8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{font-family:'Noto Sans JP',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;min-height:-webkit-fill-available;overflow-x:hidden;position:relative;}
+  body::before{content:'';position:fixed;inset:0;background-image:repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(180,160,130,0.12) 40px);pointer-events:none;z-index:0;}
+  .bg-kanji{position:fixed;font-family:'Noto Serif JP',serif;color:rgba(180,160,130,0.06);font-size:300px;font-weight:700;top:-60px;right:-40px;user-select:none;pointer-events:none;z-index:0;line-height:1;}
+  .app{position:relative;z-index:1;max-width:430px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;}
+  .header{padding:52px 24px 16px;display:flex;align-items:flex-start;justify-content:space-between;}
+  .header-text{}
+  .header-title{font-family:'Kaisei Decol',serif;font-size:22px;font-weight:700;color:var(--ink);letter-spacing:0.05em;}
+  .header-subtitle{font-size:11px;color:var(--muted);letter-spacing:0.15em;margin-top:2px;text-transform:uppercase;}
+  .refresh-btn{background:none;border:1px solid var(--line);border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:16px;margin-top:4px;flex-shrink:0;transition:color 0.2s,border-color 0.2s;}
+  .refresh-btn:active{color:var(--gold);border-color:var(--gold);}
+  .card-scene{flex:1;display:flex;align-items:center;justify-content:center;padding:0 24px;perspective:1400px;}
+  .card-wrapper{width:100%;max-width:360px;aspect-ratio:0.72;position:relative;}
+  .card{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 0.6s cubic-bezier(0.34,1.56,0.64,1);cursor:pointer;}
+  .card.flipped{transform:rotateY(180deg);}
+  .card-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:24px;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;}
+  .card-front{background:var(--paper);box-shadow:0 4px 0 rgba(180,160,130,0.3),0 8px 32px rgba(0,0,0,0.08),inset 0 1px 0 rgba(255,255,255,0.8);}
+  .card-front::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:var(--gold);}
+  .card-front-inner{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 28px;position:relative;}
+  .card-corner-deco{position:absolute;font-family:'Noto Serif JP',serif;font-size:11px;color:var(--line);letter-spacing:0.2em;}
+  .card-corner-deco.tl{top:20px;left:20px;}
+  .card-corner-deco.br{bottom:20px;right:20px;}
+  .word-type-tag{font-size:10px;color:var(--muted);letter-spacing:0.2em;margin-bottom:16px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;}
+  .word-main{font-family:'Noto Serif JP',serif;font-size:64px;font-weight:400;color:var(--ink);line-height:1.2;text-align:center;margin-bottom:12px;letter-spacing:0.05em;white-space:nowrap;width:100%;overflow:hidden;}
+  .word-reading{font-family:'Noto Serif JP',serif;font-size:18px;color:var(--red);letter-spacing:0.3em;min-height:24px;}
+  .tap-hint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--line);letter-spacing:0.2em;white-space:nowrap;animation:pulse 2s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:0.5}50%{opacity:1}}
+  .card-back{background:var(--ink);transform:rotateY(180deg);box-shadow:0 4px 0 rgba(0,0,0,0.4),0 8px 32px rgba(0,0,0,0.2);}
+  .card-back::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:var(--gold);}
+  .card-back-pattern{position:absolute;inset:0;background-image:repeating-linear-gradient(-45deg,transparent,transparent 20px,rgba(255,255,255,0.015) 20px,rgba(255,255,255,0.015) 21px);}
+  .card-back-inner{flex:1;display:flex;flex-direction:column;padding:28px 24px;position:relative;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  .back-word-small{font-family:'Noto Serif JP',serif;font-size:28px;color:rgba(255,255,255,0.9);margin-bottom:4px;font-weight:400;}
+  .back-reading{font-size:13px;color:var(--gold-light);letter-spacing:0.3em;margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,0.1);min-height:40px;}
+  .def-section{margin-bottom:16px;}
+  .def-label{font-size:9px;color:var(--gold);letter-spacing:0.3em;text-transform:uppercase;margin-bottom:8px;font-weight:500;}
+  .def-text{font-family:'Noto Serif JP',serif;font-size:16px;color:rgba(255,255,255,0.92);line-height:1.9;white-space:pre-wrap;}
+  .ety-badge{display:inline-block;margin-top:14px;padding:4px 12px;border:1px solid var(--gold);border-radius:999px;font-size:11px;color:var(--gold-light);letter-spacing:0.1em;font-family:'Noto Sans JP',sans-serif;}
+  .def-text-en{font-size:13px;color:rgba(255,255,255,0.5);line-height:1.7;margin-top:8px;font-style:italic;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);}
+  .tags-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:16px;}
+  .tag{font-size:10px;padding:3px 10px;border-radius:999px;letter-spacing:0.1em;font-weight:500;background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.6);}
+  .copy-btn{width:28px;height:28px;border-radius:7px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background 0.2s,border-color 0.2s;color:rgba(255,255,255,0.4);}
+  .copy-btn:active{background:rgba(184,134,11,0.25);border-color:var(--gold);color:var(--gold-light);}
+  .copy-btn.copied{background:rgba(184,134,11,0.2);border-color:var(--gold);color:var(--gold-light);}
+  .nav-row{padding:20px 24px 40px;display:flex;align-items:center;gap:12px;}
+  .nav-btn{flex:1;height:54px;border-radius:16px;border:1.5px solid var(--line);background:var(--paper);display:flex;align-items:center;justify-content:center;gap:8px;font-family:'Noto Sans JP',sans-serif;font-size:14px;color:var(--muted);cursor:pointer;transition:all 0.2s;box-shadow:0 2px 8px rgba(0,0,0,0.04);}
+  .nav-btn:active{transform:scale(0.95);background:var(--paper2);}
+  .nav-btn.primary{background:var(--ink);color:var(--paper);border-color:var(--ink);box-shadow:0 4px 16px rgba(26,26,46,0.2);}
+  .nav-icon{font-size:18px;}
+  .loading-screen{position:fixed;inset:0;background:var(--paper);z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;transition:opacity 0.4s;}
+  .loading-screen.hidden{opacity:0;pointer-events:none;}
+  .loading-kanji{font-family:'Kaisei Decol',serif;font-size:72px;color:var(--gold);animation:spin-fade 1.5s ease-in-out infinite;}
+  @keyframes spin-fade{0%{opacity:1;transform:rotate(0deg) scale(1)}50%{opacity:0.4;transform:rotate(180deg) scale(0.85)}100%{opacity:1;transform:rotate(360deg) scale(1)}}
+  .loading-text{font-size:14px;color:var(--muted);letter-spacing:0.1em;}
+  .loading-sub{font-size:12px;color:var(--line);}
+  .load-bar-wrap{width:180px;height:3px;background:var(--line);border-radius:2px;overflow:hidden;}
+  .load-bar{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-light));border-radius:2px;transition:width 0.3s ease;width:0%;}
+  @keyframes cardIn{from{opacity:0;transform:translateY(24px) scale(0.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .card-wrapper.animating .card{animation:cardIn 0.4s cubic-bezier(0.34,1.56,0.64,1);}
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--paper2);border-radius:14px;border:1px solid var(--line);margin:0 24px 8px;}
+  .toggle-name{font-size:14px;font-weight:500;color:var(--ink);}
+  .toggle-desc{font-size:11px;color:var(--muted);margin-top:2px;}
+  .toggle{width:51px;height:31px;background:var(--line);border-radius:999px;position:relative;cursor:pointer;transition:background 0.3s;flex-shrink:0;margin-left:12px;}
+  .toggle.on{background:#2e6e6e;}
+  .toggle::after{content:'';position:absolute;width:27px;height:27px;background:white;border-radius:50%;top:2px;left:2px;transition:transform 0.3s cubic-bezier(0.34,1.56,0.64,1);box-shadow:0 2px 6px rgba(0,0,0,0.15);}
+  .toggle.on::after{transform:translateX(20px);}
+  .search-bar{display:none;padding:0 24px 12px;position:relative;}
+  .search-bar.visible{display:block;}
+  .search-input{width:100%;height:44px;border-radius:12px;border:1.5px solid var(--gold);background:var(--paper);padding:0 40px 0 14px;font-family:'Noto Sans JP',sans-serif;font-size:15px;color:var(--ink);outline:none;box-shadow:0 2px 12px rgba(184,134,11,0.1);}
+  .search-input::placeholder{color:var(--line);}
+  .search-clear{position:absolute;right:34px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:4px;line-height:1;}
+  .search-results{position:absolute;left:24px;right:24px;top:56px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,0.12);z-index:100;max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  .search-item{padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;align-items:baseline;gap:10px;}
+  .search-item:last-child{border-bottom:none;}
+  .search-item:active{background:var(--paper2);}
+  .search-item-word{font-family:'Noto Serif JP',serif;font-size:18px;color:var(--ink);}
+  .search-item-reading{font-size:12px;color:var(--red);}
+  .search-item-en{font-size:11px;color:var(--muted);margin-left:auto;}
+  .search-empty{padding:16px;text-align:center;font-size:13px;color:var(--muted);}
+  .search-btn{background:none;border:1px solid var(--line);border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:16px;margin-top:4px;flex-shrink:0;transition:color 0.2s,border-color 0.2s;}
+  .search-btn:active{color:var(--gold);border-color:var(--gold);}
+</style>
+</head>
+<body>
+<div class="loading-screen" id="loadingScreen">
+  <div class="loading-kanji">語</div>
+  <div class="load-bar-wrap"><div class="load-bar" id="loadBar"></div></div>
+  <div class="loading-text" id="loadingText">単語を読み込み中…</div>
+  <div class="loading-sub" id="loadingSub">初回はネット接続が必要です</div>
+</div>
+
+<div class="bg-kanji" id="bgKanji">語</div>
+<div class="app">
+  <div class="header">
+    <div class="header-text">
+      <div class="header-title">日本語フラッシュカード</div>
+      <div class="header-subtitle">Japanese Flashcards</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:flex-start">
+      <button class="search-btn" onclick="toggleSearch()" aria-label="検索">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="6.5" cy="6.5" r="4.5"/>
+          <line x1="10.5" y1="10.5" x2="14" y2="14"/>
+        </svg>
+      </button>
+      <button class="refresh-btn" onclick="refreshCurrentCard()" aria-label="再取得">↻</button>
+    </div>
+  </div>
+  <div class="search-bar" id="searchBar">
+    <input class="search-input" id="searchInput" type="text" placeholder="単語を検索… 例：渡す" oninput="onSearchInput()" onkeydown="onSearchKey(event)">
+    <button class="search-clear" onclick="closeSearch()">✕</button>
+    <div class="search-results" id="searchResults" style="display:none"></div>
+  </div>
+
+  <div class="card-scene">
+    <div class="card-wrapper" id="cardWrapper" style="display:none">
+      <div class="card" id="flashCard" onclick="flipCard()">
+        <div class="card-face card-front" id="cardFront">
+          <div class="card-front-inner">
+            <div class="card-corner-deco tl">単語</div>
+            <div class="word-type-tag" id="wordTypeTag">名詞</div>
+            <div class="word-main" id="wordMain">—</div>
+            <div class="word-reading" id="wordReading"></div>
+            <div class="tap-hint">タップして裏返す ▾</div>
+          </div>
+        </div>
+        <div class="card-face card-back">
+          <div class="card-back-pattern"></div>
+          <div class="card-back-inner">
+            <div style="display:flex;align-items:baseline;gap:8px">
+              <div class="back-word-small" id="backWord">—</div>
+              <button class="copy-btn" id="copyWordBtn" onclick="copyText('word');event.stopPropagation()" aria-label="単語をコピー">
+                <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="4" width="8" height="8" rx="1.5"/>
+                  <path d="M2 10V2h8"/>
+                </svg>
+              </button>
+            </div>
+            <div class="back-reading" id="backReading"></div>
+            <div class="def-section">
+              <div class="def-label">意 味</div>
+              <div style="display:flex;align-items:flex-start;gap:8px">
+                <div style="flex:1">
+                  <div class="def-text" id="defMeaning">—</div>
+                  <div class="def-text-en" id="defMeaningEn"></div>
+                </div>
+                <button class="copy-btn" id="copyDefBtn" onclick="copyText('def');event.stopPropagation()" aria-label="釋義をコピー" style="flex-shrink:0;margin-top:4px">
+                  <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="4" width="8" height="8" rx="1.5"/>
+                    <path d="M2 10V2h8"/>
+                    <line x1="6.5" y1="7" x2="9.5" y2="7"/>
+                    <line x1="6.5" y1="9" x2="9.5" y2="9"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="tags-row" id="tagsRow"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav-row" id="navRow" style="display:none">
+    <button class="nav-btn" onclick="prevCard()"><span class="nav-icon">←</span><span>前へ</span></button>
+    <button class="nav-btn primary" onclick="nextCard()"><span>次へ</span><span class="nav-icon">→</span></button>
+  </div>
+  <div class="toggle-row" id="toggleRow" style="display:none">
+    <div>
+      <div class="toggle-name">外来語のみ表示</div>
+    </div>
+    <div class="toggle" id="loanwordToggle" onclick="toggleLoanword()"></div>
+  </div>
+</div>
+
+<script>
+const JLPT_API  = 'https://jlpt-vocab-api.vercel.app/api';
+const WIKT_API  = 'https://ja.wiktionary.org/w/api.php';
+const CACHE_KEY = 'jlpt_all_v2';
+const DEF_KEY   = 'wikt_defs_v7';
+const CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
+
+let deck = [], allWords = [], currentIndex = 0, isFlipped = false;
+let defCache = {}, includeLoanword = false;
+let touchStartX = 0, touchStartY = 0, touchMoved = false;
+
+// ── 品詞推定 ───────────────────────────────────
+function isKatakana(w) {
+  // 単語自体が主にカタカナで構成されているか（readingは使わない）
+  const kata = (w.match(/[\u30A0-\u30FF]/g) || []).length;
+  const total = w.replace(/[\u3000-\u303F\s]/g, '').length; // 記号除く
+  return total > 0 && (kata / total) > 0.5;
+}
+function guessType(word, reading) {
+  if (isKatakana(word)) return '外来語';
+  if (/する$/.test(word)) return 'サ変動詞';
+  if (/[うくすつぬふむゆるぐずづぶぷ]$/.test(reading || '')) return '動詞';
+  if (/[おあ]い$|いい$/.test(reading || '')) return 'い形容詞';
+  return '名詞';
+}
+
+// ── Wiktionary 解析 ────────────────────────────
+const LANG_MAP = {
+  '英語':'英語', 'フランス語':'仏語', 'ドイツ語':'独語', 'ポルトガル語':'葡語',
+  'スペイン語':'西語', 'イタリア語':'伊語', 'オランダ語':'蘭語', 'ラテン語':'羅語',
+  'ギリシャ語':'希語', 'ギリシア語':'希語', '中国語':'中国語', 'アラビア語':'アラビア語',
+  'ロシア語':'露語', 'ヘブライ語':'ヘブライ語'
+};
+
+function parseEtymology(text) {
+  const jaMatch = text.match(/==\s*日本語\s*==([\s\S]*?)(?:^==\w|$)/m);
+  const haystack = jaMatch ? jaMatch[1] : text;
+
+  // パターン1: 本文中の「英語 bag からの借用語」形式（原文あり）
+  const patterns = [
+    /([^\s]+語)\s+([\w\-'.ａ-ｚＡ-Ｚa-zA-Z]+?)\s*から(?:の)?借用語/,
+    /([^\s]+語)\s+([\w\-'.ａ-ｚＡ-Ｚa-zA-Z]+?)\s*(?:から|より)?(?:の)?由来/,
+    /\{\{(?:bor|借用)\|ja\|(\w+)\|([\w\-'.]+)\}\}/,
+    /([^\s]+語)\s+([\w\-'.ａ-ｚＡ-Ｚa-zA-Z]+?)\s*からの外来語/,
+  ];
+  const codeMap = { en:'英語',fr:'仏語',de:'独語',pt:'葡語',es:'西語',
+    it:'伊語',nl:'蘭語',la:'羅語',grc:'希語',el:'希語',
+    zh:'中国語',ar:'アラビア語',ru:'露語',he:'ヘブライ語' };
+  for (const [i, pat] of patterns.entries()) {
+    const m = haystack.match(pat);
+    if (!m) continue;
+    const lang = i === 2 ? (codeMap[m[1]] || m[1]) : (LANG_MAP[m[1]] || m[1]);
+    return { lang, orig: m[2].trim() };
+  }
+
+  // パターン2: カテゴリ「日本語 英語由来」「日本語 ラテン語由来」など（原文なし）
+  // 除外: 人名由来・地名由来・和製英語など（語源言語が不明確なもの）
+  const skipCategories = ['人名由来', '地名由来', '和製英語', '翻訳借用', '造語'];
+  const catMatch = text.match(/\[\[カテゴリ:日本語\s+([^\]]+?)由来\]\]/g);
+  if (catMatch) {
+    for (const cat of catMatch) {
+      const m = cat.match(/\[\[カテゴリ:日本語\s+(.+?)由来\]\]/);
+      if (!m) continue;
+      const label = m[1].trim();
+      if (skipCategories.some(s => label.includes(s))) continue;
+      // 言語名のマッピング
+      const catLangMap = {
+        '英語':'英語', 'フランス語':'仏語', 'ドイツ語':'独語',
+        'ポルトガル語':'葡語', 'スペイン語':'西語', 'イタリア語':'伊語',
+        'オランダ語':'蘭語', 'ラテン語':'羅語', 'ギリシャ語':'希語',
+        'ギリシア語':'希語', '中国語':'中国語', 'アラビア語':'アラビア語',
+        'ロシア語':'露語', 'ヘブライ語':'ヘブライ語', 'アイヌ語':'アイヌ語',
+        'オランダ語':'蘭語', 'ペルシア語':'ペルシア語',
+      };
+      const lang = catLangMap[label] || label;
+      return { lang, orig: null }; // 原文なし
+    }
+  }
+
+  return null;
+}
+
+function parseWikitext(text) {
+  const defs = [];
+  const jaMatch = text.match(/==\s*日本語\s*==([\s\S]*?)(?:^==\w|$)/m);
+  const section = jaMatch ? jaMatch[1] : text;
+
+  let redirectTo = null;
+
+  // # なし行も含めた「参照」パターンを先に全体スキャン
+  // 例: わたす 参照 / ひるね参照。/ [[こづつみ]]を参照。
+  const sectionLines = section.split('\n');
+  for (const line of sectionLines) {
+    const t = line.trim();
+    if (!t || t.startsWith('=') || t.startsWith('{') || t.startsWith('|')) continue;
+
+    // パターンA: [[word]]を参照（#行あり・なし両対応）
+    const refA = t.match(/\[\[([^\]|#]+?)(?:\|[^\]]+)?\]\]を?参照/);
+    if (refA) {
+      const rest = t.replace(/^#+\s*/, '').replace(/\[\[[^\]]+\]\]を?参照。?/, '').trim();
+      if (rest === '') { redirectTo = refA[1].trim(); break; }
+    }
+
+    // パターンB: ひらがな/漢字ワード + 半角スペースなし + 参照（例：ひるね参照。わたす 参照）
+    const refB = t.match(/^([^\s\[{|=<#\]]+?)\s*参照。?$/);
+    if (refB) {
+      const candidate = refB[1].trim();
+      // 「〜を」の場合、「を」を除いた部分を候補にする
+      const cleaned = candidate.endsWith('を') ? candidate.slice(0, -1) : candidate;
+      // ノイズ除去：「〜の」「〜に」「〜は」「〜が」「〜で」などで終わる場合は除外
+      if (cleaned && !/[のにはがで]$/.test(cleaned) && cleaned.length <= 10) {
+        redirectTo = cleaned;
+        break;
+      }
+    }
+  }
+
+  for (const line of sectionLines) {
+    const t = line.trim();
+    if (!t.startsWith('#') || t.startsWith('#*') || t.startsWith('#:') || t.startsWith('##')) continue;
+    // 参照行はスキップ
+    if (redirectTo && (t.includes('参照') && t.replace(/^#+\s*/, '').replace(/\[\[[^\]]+\]\]を?参照。?/, '').trim() === '')) continue;
+    let def = t.replace(/^#+\s*/, '');
+    def = def.replace(/\{\{[^}]*\}\}/g, '');
+    def = def.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2');
+    def = def.replace(/\[\[([^\]]+)\]\]/g, '$1');
+    def = def.replace(/'{2,}/g, '').replace(/<[^>]+>/g, '').trim();
+    if (def.length > 1) defs.push(def);
+  }
+  const etymology = parseEtymology(text);
+  return { defs, etymology, redirectTo };
+}
+
+// 活用形を正規化して辞書形候補を返す
+function normalizeVariants(word) {
+  const variants = [];
+  // ずる→ず（存ずる→存ず）
+  if (word.endsWith('ずる')) variants.push(word.slice(0, -2) + 'ず');
+  // じる→じ（感じる→感じ）
+  if (word.endsWith('じる')) variants.push(word.slice(0, -2) + 'じ');
+  // ける→け、げる→げ、ねる→ね、せる→せ、める→め（下一段）
+  for (const [end, base] of [['ける','け'],['げる','げ'],['ねる','ね'],['せる','せ'],['める','め'],['べる','べ'],['てる','て'],['でる','で'],['れる','れ'],['える','え']]) {
+    if (word.endsWith(end)) variants.push(word.slice(0, -end.length) + base);
+  }
+  // する→す（サ変）
+  if (word.endsWith('する')) variants.push(word.slice(0, -2) + 'す');
+  // 重複除去
+  return [...new Set(variants)].filter(v => v !== word && v.length > 0);
+}
+
+async function fetchWiktDef(word, reading = '', depth = 0) {
+  if (defCache[word]) return defCache[word];
+  try {
+    const url = `${WIKT_API}?action=parse&page=${encodeURIComponent(word)}&prop=wikitext&format=json&origin=*`;
+    const data = await fetch(url).then(r => r.json());
+
+    // 404 / not found → 活用形 fallback → reading fallback
+    if (data.error) {
+      if (depth === 0) {
+        for (const variant of normalizeVariants(word)) {
+          const res = await fetchWiktDef(variant, '', 1);
+          if (res) { defCache[word] = res; saveDefCache(); return res; }
+        }
+        // reading fallback（沼→ぬま など）
+        if (reading && reading !== word) {
+          const res = await fetchWiktDef(reading, '', 1);
+          if (res) { defCache[word] = res; saveDefCache(); return res; }
+        }
+      }
+      return null;
+    }
+
+    const result = parseWikitext(data.parse.wikitext['*']);
+
+    // 参照先がある場合、1段階だけ追いかける
+    if (result.redirectTo && depth === 0 && !result.defs.length) {
+      const referred = await fetchWiktDef(result.redirectTo, '', 1);
+      if (referred) {
+        const merged = {
+          defs: referred.defs,
+          etymology: result.etymology || referred.etymology,
+          redirectTo: null,
+        };
+        defCache[word] = merged;
+        saveDefCache();
+        return merged;
+      }
+    }
+
+    // 定義なしの場合 → 活用形 → reading の順で fallback
+    if (!result.defs.length && !result.etymology && depth === 0) {
+      for (const variant of normalizeVariants(word)) {
+        const res = await fetchWiktDef(variant, '', 1);
+        if (res) { defCache[word] = res; saveDefCache(); return res; }
+      }
+      if (reading && reading !== word) {
+        const res = await fetchWiktDef(reading, '', 1);
+        if (res) { defCache[word] = res; saveDefCache(); return res; }
+      }
+    }
+
+    if (result.defs.length || result.etymology) {
+      defCache[word] = result;
+      saveDefCache();
+    }
+    return (result.defs.length || result.etymology) ? result : null;
+  } catch { return null; }
+}
+
+function saveDefCache() {
+  try {
+    const keys = Object.keys(defCache);
+    if (keys.length > 500) {
+      const t = {}; keys.slice(-500).forEach(k => t[k] = defCache[k]); defCache = t;
+    }
+    localStorage.setItem(DEF_KEY, JSON.stringify(defCache));
+  } catch {}
+}
+function loadDefCache() {
+  try { defCache = JSON.parse(localStorage.getItem(DEF_KEY)) || {}; } catch { defCache = {}; }
+}
+
+// ── 単語バンク ─────────────────────────────────
+function saveBank(data) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch {}
+}
+function loadBank() {
+  try {
+    const o = JSON.parse(localStorage.getItem(CACHE_KEY));
+    return (o && Date.now() - o.ts < CACHE_TTL) ? o.data : null;
+  } catch { return null; }
+}
+
+async function fetchAllLevels() {
+  const LEVELS = { N5: 5, N4: 4, N3: 3, N2: 2, N1: 1 };
+  const entries = Object.entries(LEVELS);
+  let all = [];
+  for (let i = 0; i < entries.length; i++) {
+    const [lv, num] = entries[i];
+    setText(`${lv} 読み込み中… (${i + 1}/5)`, '');
+    setBar((i / 5) * 90);
+    const res  = await fetch(`${JLPT_API}/words/all?level=${num}`);
+    if (!res.ok) throw new Error(lv);
+    const json = await res.json();
+    const words = (json.words || json).map(w => ({
+      word:     w.word,
+      reading:  w.furigana || w.reading || w.word,
+      en:       w.meaning || '',
+      loanword: isKatakana(w.word),
+    }));
+    all = all.concat(words);
+  }
+  return all;
+}
+
+async function init() {
+  loadDefCache();
+  const cached = loadBank();
+  if (cached) { startDeck(cached); return; }
+
+  try {
+    const words = await fetchAllLevels();
+    setBar(100); setText('完了！', '');
+    saveBank(words);
+    await sleep(400);
+    startDeck(words);
+  } catch {
+    try {
+      const o = JSON.parse(localStorage.getItem(CACHE_KEY));
+      if (o?.data) { startDeck(o.data); return; }
+    } catch {}
+    document.querySelector('.loading-kanji').textContent = '×';
+    document.querySelector('.loading-kanji').style.cssText =
+      'color:var(--red);animation:none;font-size:72px;font-family:Kaisei Decol,serif;';
+    setText('読み込み失敗。ネット接続を確認してください。', '再読み込みしてください');
+  }
+}
+
+function startDeck(words) {
+  allWords = words;
+  hideLoading();
+  document.getElementById('navRow').style.display = '';
+  document.getElementById('toggleRow').style.display = '';
+  buildDeck();
+}
+
+function buildDeck() {
+  const filtered = includeLoanword ? allWords.filter(w => w.loanword) : allWords;
+  deck = shuffle(filtered);
+  currentIndex = 0;
+  document.getElementById('cardWrapper').style.display = '';
+  renderCard();
+}
+
+function toggleLoanword() {
+  includeLoanword = !includeLoanword;
+  document.getElementById('loanwordToggle').classList.toggle('on', includeLoanword);
+  buildDeck();
+}
+
+// ── カード描画 ─────────────────────────────────
+const BG = ['語', '習', '識', '智', '悟', '学', '道', '力', '心', '詞'];
+let bgIdx = 0;
+
+function fitWordSize() {
+  const el = document.getElementById('wordMain');
+  const container = el.parentElement;
+  const maxWidth = container.clientWidth - 56; // padding 28px * 2
+  if (!maxWidth) return;
+  let size = 64;
+  el.style.fontSize = size + 'px';
+  while (el.scrollWidth > maxWidth && size > 20) {
+    size -= 2;
+    el.style.fontSize = size + 'px';
+  }
+}
+
+function renderCard() {
+  if (!deck.length) return;
+  const w = deck[currentIndex];
+  const wrapper = document.getElementById('cardWrapper');
+  isFlipped = false;
+  document.getElementById('flashCard').classList.remove('flipped');
+  wrapper.classList.remove('animating');
+  void wrapper.offsetWidth;
+  wrapper.classList.add('animating');
+  setTimeout(() => wrapper.classList.remove('animating'), 500);
+
+  const showReading = w.reading && w.reading !== w.word;
+  document.getElementById('wordTypeTag').textContent  = guessType(w.word, w.reading);
+  document.getElementById('wordMain').textContent     = w.word;
+  requestAnimationFrame(fitWordSize);
+  document.getElementById('wordReading').textContent  = showReading ? w.reading : '';
+  document.getElementById('backWord').textContent     = w.word;
+  document.getElementById('backReading').textContent  = showReading ? w.reading : '';
+  document.getElementById('tagsRow').innerHTML        = '';
+  document.getElementById('bgKanji').textContent      = BG[bgIdx++ % BG.length];
+
+  if (defCache[w.word]) {
+    renderDefs(defCache[w.word], w);
+  } else {
+    document.getElementById('defMeaning').textContent   = '—';
+    document.getElementById('defMeaningEn').textContent = w.en || '';
+  }
+
+  prefetchNext();
+}
+
+function renderDefs(result, w) {
+  const defs = Array.isArray(result) ? result : (result?.defs || []);
+  const ety  = Array.isArray(result) ? null  : (result?.etymology || null);
+
+  if (!defs.length && !ety) {
+    document.getElementById('defMeaning').textContent   = w?.en || '—';
+    document.getElementById('defMeaningEn').textContent = '';
+    return;
+  }
+  document.getElementById('defMeaning').textContent   = defs.slice(0, 3).join('\n') || (w?.en || '—');
+  // 英文釋義常時表示
+  document.getElementById('defMeaningEn').textContent = w?.en || '';
+
+  // Etymology badge
+  const tagsRow = document.getElementById('tagsRow');
+  tagsRow.innerHTML = '';
+  if (ety) {
+    const badge = document.createElement('span');
+    badge.className = 'ety-badge';
+    badge.textContent = ety.orig ? `${ety.lang}：${ety.orig}` : `${ety.lang}由来`;
+    tagsRow.appendChild(badge);
+  }
+}
+
+async function refreshCurrentCard() {
+  if (!deck.length) return;
+  const w = deck[currentIndex];
+  // キャッシュを削除して強制再取得
+  delete defCache[w.word];
+  saveDefCache();
+
+  // ボタンをスピン
+  const btn = document.querySelector('.refresh-btn');
+  btn.style.transition = 'transform 0.6s ease';
+  btn.style.transform = 'rotate(360deg)';
+  setTimeout(() => { btn.style.transition = 'none'; btn.style.transform = 'rotate(0deg)'; }, 650);
+
+  // 表示をリセット
+  document.getElementById('defMeaning').textContent   = '—';
+  document.getElementById('defMeaningEn').textContent = w.en || '';
+  document.getElementById('tagsRow').innerHTML = '';
+
+  // 裏面が表示中なら即座に再取得して表示
+  if (isFlipped) {
+    document.getElementById('defMeaning').innerHTML = '<span style="opacity:0.4;font-size:14px">取得中…</span>';
+    document.getElementById('defMeaningEn').textContent = '';
+    const result = await fetchWiktDef(w.word, w.reading || '');
+    if (deck[currentIndex]?.word === w.word) renderDefs(result, w);
+  }
+}
+
+
+async function flipCard() {
+  if (touchMoved) { touchMoved = false; return; }
+  isFlipped = !isFlipped;
+  document.getElementById('flashCard').classList.toggle('flipped', isFlipped);
+
+  if (isFlipped && deck.length) {
+    const w = deck[currentIndex];
+    if (!defCache[w.word]) {
+      document.getElementById('defMeaning').innerHTML    = '<span style="opacity:0.4;font-size:14px">取得中…</span>';
+      document.getElementById('defMeaningEn').textContent = '';
+      const defs = await fetchWiktDef(w.word, w.reading || '');
+      if (isFlipped && deck[currentIndex]?.word === w.word) {
+        renderDefs(defs, w);
+      }
+    }
+  }
+}
+
+let prefetchTimer = null;
+function prefetchNext() {
+  clearTimeout(prefetchTimer);
+  prefetchTimer = setTimeout(async () => {
+    const nextW = deck[(currentIndex + 1) % deck.length];
+    if (nextW && !defCache[nextW.word]) await fetchWiktDef(nextW.word, nextW.reading || '');
+  }, 800);
+}
+
+function nextCard() {
+  if (!deck.length) return;
+  if (currentIndex < deck.length - 1) currentIndex++;
+  else { deck = shuffle(deck); currentIndex = 0; }
+  renderCard();
+}
+function prevCard() {
+  if (!deck.length || currentIndex === 0) return;
+  currentIndex--;
+  renderCard();
+}
+
+// ── ユーティリティ ──────────────────────────────
+function shuffle(a) {
+  const arr = [...a];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function setText(a, b) {
+  document.getElementById('loadingText').textContent = a;
+  if (b !== undefined) document.getElementById('loadingSub').textContent = b;
+}
+function setBar(pct) { document.getElementById('loadBar').style.width = pct + '%'; }
+function hideLoading() {
+  const el = document.getElementById('loadingScreen');
+  el.classList.add('hidden');
+  setTimeout(() => el.style.display = 'none', 400);
+}
+
+// ── タッチ・キーボード ──────────────────────────
+const cardEl = document.getElementById('flashCard');
+cardEl.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  touchMoved = false;
+}, { passive: true });
+cardEl.addEventListener('touchmove', e => {
+  if (Math.abs(e.touches[0].clientX - touchStartX) > 8 ||
+      Math.abs(e.touches[0].clientY - touchStartY) > 8) touchMoved = true;
+}, { passive: true });
+cardEl.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  const dy = e.changedTouches[0].clientY - touchStartY;
+  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 40) {
+    touchMoved = true;
+    dx < 0 ? nextCard() : prevCard();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipCard(); }
+  if (e.key === 'ArrowRight') nextCard();
+  if (e.key === 'ArrowLeft')  prevCard();
+});
+
+// ── コピー ──────────────────────────────────────
+async function copyText(type) {
+  const w = deck[currentIndex];
+  if (!w) return;
+  let text = '';
+  if (type === 'word') {
+    text = w.word;
+  } else {
+    const meaning = document.getElementById('defMeaning').textContent;
+    const en = document.getElementById('defMeaningEn').textContent;
+    text = meaning + (en ? '\n' + en : '');
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    const btnId = type === 'word' ? 'copyWordBtn' : 'copyDefBtn';
+    const btn = document.getElementById(btnId);
+    btn.classList.add('copied');
+    setTimeout(() => btn.classList.remove('copied'), 1200);
+  } catch {}
+}
+
+
+function toggleSearch() {
+  const bar = document.getElementById('searchBar');
+  const isOpen = bar.classList.contains('visible');
+  if (isOpen) {
+    closeSearch();
+  } else {
+    bar.classList.add('visible');
+    setTimeout(() => document.getElementById('searchInput').focus(), 50);
+  }
+}
+
+function closeSearch() {
+  document.getElementById('searchBar').classList.remove('visible');
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchResults').style.display = 'none';
+}
+
+function onSearchInput() {
+  const q = document.getElementById('searchInput').value.trim();
+  const resultsEl = document.getElementById('searchResults');
+  if (!q) { resultsEl.style.display = 'none'; return; }
+
+  const matches = allWords.filter(w =>
+    w.word.includes(q) || w.reading.includes(q) || w.en.toLowerCase().includes(q.toLowerCase())
+  ).slice(0, 20);
+
+  if (!matches.length) {
+    resultsEl.innerHTML = `<div class="search-empty">見つかりませんでした</div>`;
+    resultsEl.style.display = 'block';
+    return;
+  }
+
+  resultsEl.innerHTML = matches.map((w, i) => `
+    <div class="search-item" onclick="jumpToWord('${w.word.replace(/'/g,"\\'")}')">
+      <span class="search-item-word">${w.word}</span>
+      <span class="search-item-reading">${w.reading !== w.word ? w.reading : ''}</span>
+      <span class="search-item-en">${w.en}</span>
+    </div>
+  `).join('');
+  resultsEl.style.display = 'block';
+}
+
+function onSearchKey(e) {
+  if (e.key === 'Escape') closeSearch();
+}
+
+function jumpToWord(word) {
+  // deck の中に該当単語があればそこへ、なければ allWords から一時的に追加
+  let idx = deck.findIndex(w => w.word === word);
+  if (idx === -1) {
+    const found = allWords.find(w => w.word === word);
+    if (!found) return;
+    deck.unshift(found);
+    idx = 0;
+  }
+  currentIndex = idx;
+  closeSearch();
+  renderCard();
+}
+
+init();
+</script>
+</body>
+</html>
